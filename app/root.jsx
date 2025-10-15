@@ -37,16 +37,8 @@ export async function loader(args) {
   const criticalData = await loadCriticalData(args);
   const {storefront, env, customerAccount} = args.context;
 
-  // Use fixed GTM ID as requested
   const gtmId = 'GTM-KXP347RQ';
-  // Get user email for analytics
   const userEmail = customerAccount?.email || null;
-
-  console.log('========================================');
-  console.log('🔍 GTM Debug - Server Loader');
-  console.log('GTM ID:', gtmId);
-  console.log('All PUBLIC env vars:', Object.keys(env).filter(k => k.startsWith('PUBLIC')));
-  console.log('========================================');
 
   return {
     ...deferredData,
@@ -64,7 +56,7 @@ export async function loader(args) {
       language: args.context.storefront.i18n.language,
     },
     gtmId,
-    userEmail, // expose to client
+    userEmail,
   };
 }
 
@@ -81,14 +73,10 @@ async function loadCriticalData({context}) {
 
 function loadDeferredData({context}) {
   const {storefront, customerAccount, cart} = context;
-
-  const footer = storefront
-    .query(FOOTER_QUERY, {
-      cache: storefront.CacheLong(),
-      variables: {footerMenuHandle: 'footer'},
-    })
-    .catch(() => null);
-
+  const footer = storefront.query(FOOTER_QUERY, {
+    cache: storefront.CacheLong(),
+    variables: {footerMenuHandle: 'footer'},
+  }).catch(() => null);
   return {
     cart: cart.get(),
     isLoggedIn: customerAccount.isLoggedIn(),
@@ -98,35 +86,16 @@ function loadDeferredData({context}) {
 
 function GTMDebugger({gtmId}) {
   useEffect(() => {
-    console.log('========================================');
-    console.log('🔍 GTM Debug - Client Side');
-    console.log('GTM ID received:', gtmId);
-    console.log('DataLayer exists:', typeof window.dataLayer !== 'undefined');
-    if (typeof window.dataLayer !== 'undefined') {
-      console.log('DataLayer contents:', window.dataLayer);
-    }
-    console.log('GTM loaded:', typeof window.google_tag_manager !== 'undefined');
-    if (typeof window.google_tag_manager !== 'undefined') {
-      console.log('GTM containers:', Object.keys(window.google_tag_manager));
-    }
-
-    const gtmScripts = Array.from(document.querySelectorAll('script'))
-      .filter(s => s.src && s.src.includes('googletagmanager.com'));
-    console.log('GTM scripts found:', gtmScripts.length);
-    if (gtmScripts.length > 0) {
-      console.log('GTM script URLs:', gtmScripts.map(s => s.src));
-    }
-    console.log('========================================');
+    // Debug logs
   }, [gtmId]);
   return null;
 }
 
 export function Layout({children}) {
-  // Use nonce supplied from server, fallback if missing
   const nonce = useNonce() || 'defaultnoncevalue123';
   const data = useRouteLoaderData('root');
-  const gtmId = data?.gtmId || 'GTM-KXP347RQ';
-  const hasGtmId = Boolean(gtmId && gtmId !== '');
+  const gtmId = data?.gtmId || '';
+  const hasGtmId = Boolean(gtmId);
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -138,12 +107,31 @@ export function Layout({children}) {
         <link rel="stylesheet" href={appStyles} />
         <Meta />
         <Links />
-        {/* Initialize DataLayer with nonce */}
+
+        {/* Klaviyo Tracking Snippet */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                var kl = document.createElement('script');
+                kl.type = 'text/javascript';
+                kl.async = true;
+                kl.src = 'https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=RCr7UG';
+                var s = document.getElementsByTagName('script')[0];
+                s.parentNode.insertBefore(kl, s);
+              })();
+            `,
+          }}
+        />
+
+        {/* Initialize dataLayer */}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{__html: `window.dataLayer = window.dataLayer || [];`}}
         />
-        {/* GTM Script with nonce */}
+
+        {/* Google Tag Manager Script */}
         {hasGtmId && (
           <script
             nonce={nonce}
@@ -159,7 +147,6 @@ export function Layout({children}) {
                 j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
                 f.parentNode.insertBefore(j,f);
               })(window,document,'script','dataLayer','${gtmId}');
-              console.log('✅ GTM initialized with ID: ${gtmId}');
               `,
             }}
           />
@@ -184,6 +171,7 @@ export function Layout({children}) {
     </html>
   );
 }
+
 
 export default function App() {
   const data = useRouteLoaderData('root');
