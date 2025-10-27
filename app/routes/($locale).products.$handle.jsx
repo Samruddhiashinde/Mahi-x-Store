@@ -14,6 +14,7 @@ import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {GTMProductDataLayer} from '~/components/GTMProductDataLayer';
 import {useKlaviyoFromGTM} from '~/hooks/useKlaviyoFromGTM';
 
+/** @type {MetaFunction<typeof loader>} */
 export const meta = ({data}) => {
   return [
     {title: `Hydrogen | ${data?.product.title ?? ''}`},
@@ -24,10 +25,10 @@ export const meta = ({data}) => {
   ];
 };
 
+/** @param {LoaderFunctionArgs} args */
 export async function loader(args) {
   const deferredData = loadDeferredData(args);
   const criticalData = await loadCriticalData(args);
-  // Get possible email from context for downstream (used in analytics)
   const userEmail = args.context?.customerAccount?.email || null;
   return {...deferredData, ...criticalData, userEmail};
 }
@@ -36,17 +37,20 @@ async function loadCriticalData({context, params, request}) {
   const {handle} = params;
   const {storefront} = context;
   if (!handle) throw new Error('Expected product handle to be defined');
+
   const [{product}] = await Promise.all([
     storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions: getSelectedProductOptions(request)},
     }),
   ]);
+
   if (!product?.id) throw new Response(null, {status: 404});
   redirectIfHandleIsLocalized(request, {handle, data: product});
-  return { product };
+
+  return {product};
 }
 
-function loadDeferredData({context, params}) {
+function loadDeferredData() {
   return {};
 }
 
@@ -63,9 +67,20 @@ export default function Product() {
     selectedOrFirstAvailableVariant: selectedVariant,
   });
 
-  const {title, descriptionHtml} = product;
-
-  useKlaviyoFromGTM(); // Listen for GTM->Klaviyo events
+  // GTM event for Add to Cart
+  function handleAddToCartGTM() {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({
+      event: 'addToCart',
+      productId: product.id,
+      variantId: selectedVariant?.id || '',
+      productName: product.title,
+      variantTitle: selectedVariant?.title || '',
+      price: selectedVariant?.price?.amount || '',
+      currency: selectedVariant?.price?.currencyCode || '',
+      vendor: product.vendor,
+    });
+  }
 
   return (
     <div className="product">
@@ -87,7 +102,7 @@ export default function Product() {
       />
       <ProductImage image={selectedVariant?.image} />
       <div className="product-main">
-        <h1>{title}</h1>
+        <h1>{product.title}</h1>
         <ProductPrice
           price={selectedVariant?.price}
           compareAtPrice={selectedVariant?.compareAtPrice}
@@ -96,11 +111,13 @@ export default function Product() {
         <ProductForm
           productOptions={productOptions}
           selectedVariant={selectedVariant}
+          onAddToCart={handleAddToCartGTM} // Pass GTM handler
         />
-        <br /><br />
+        <br />
+        <br />
         <p><strong>Description</strong></p>
         <br />
-        <div dangerouslySetInnerHTML={{__html: descriptionHtml}} />
+        <div dangerouslySetInnerHTML={{__html: product.descriptionHtml}} />
         <br />
       </div>
       <Analytics.ProductView
@@ -109,7 +126,7 @@ export default function Product() {
             {
               id: product.id,
               title: product.title,
-              price: selectedVariant?.price.amount || '0',
+              price: selectedVariant?.price?.amount || '0',
               vendor: product.vendor,
               variantId: selectedVariant?.id || '',
               variantTitle: selectedVariant?.title || '',
@@ -214,6 +231,7 @@ const PRODUCT_QUERY = `#graphql
   }
   ${PRODUCT_FRAGMENT}
 `;
+
 
 /** @typedef {import('./+types/products.$handle').Route} Route */
 /** @typedef {import('@shopify/remix-oxygen').SerializeFrom<typeof loader>} LoaderReturnData */

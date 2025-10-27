@@ -28,12 +28,15 @@ export default defineConfig({
        * >   at /Users/.../node_modules/example-dep/index.js:1:1
        *
        * Include 'example-dep' in the array below.
-       * @see https://vitejs.dev/config/dep-optimization-options
+       * @see [https://vitejs.dev/config/dep-optimization-options](https://vitejs.dev/config/dep-optimization-options)
        */
       include: ['set-cookie-parser', 'cookie', 'react-router'],
     },
   },
   server: {
-    allowedHosts: ['.tryhydrogen.dev'],
+    allowedHosts: [
+      '.tryhydrogen.dev',
+      'clattery-patrick-computably.ngrok-free.dev', // Add your ngrok host here
+    ],
   },
 });

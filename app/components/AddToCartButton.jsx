@@ -1,8 +1,9 @@
+import React, { useEffect } from 'react';
 import {CartForm} from '@shopify/hydrogen';
 
 /**
  * @param {{
- *   analytics?: unknown;
+ *   analytics?: object;
  *   children: React.ReactNode;
  *   disabled?: boolean;
  *   lines: Array<OptimisticCartLineInput>;
@@ -16,6 +17,17 @@ export function AddToCartButton({
   lines,
   onClick,
 }) {
+  function handleClick(e) {
+    if (onClick) onClick(e);
+    if (analytics) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: "addToCart",
+        ...analytics
+      });
+    }
+  }
+
   return (
     <CartForm route="/cart" inputs={{lines}} action={CartForm.ACTIONS.LinesAdd}>
       {(fetcher) => (
@@ -27,7 +39,7 @@ export function AddToCartButton({
           />
           <button
             type="submit"
-            onClick={onClick}
+            onClick={handleClick}
             disabled={disabled ?? fetcher.state !== 'idle'}
           >
             {children}
