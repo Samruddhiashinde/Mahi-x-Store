@@ -15,6 +15,11 @@ export default {
    */
   async fetch(request, env, executionContext) {
     try {
+      console.info('[server.fetch] request', {
+        method: request.method,
+        url: request.url,
+      });
+
       const hydrogenContext = await createHydrogenRouterContext(
         request,
         env,
@@ -33,6 +38,19 @@ export default {
       });
 
       const response = await handleRequest(request);
+
+      // Trace login/authorize redirects when present
+      try {
+        const location = response.headers?.get?.('Location');
+        if (location) {
+          console.info('[server.fetch] redirect detected', {
+            status: response.status,
+            location,
+          });
+        } else {
+          console.info('[server.fetch] response', {status: response.status});
+        }
+      } catch (_) {}
 
       if (hydrogenContext.session.isPending) {
         response.headers.set(
